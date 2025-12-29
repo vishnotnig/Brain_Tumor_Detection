@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import Brain3D from './Brain3D';
+import Brain3DTumor from './Brain3DTumor';
+import { predictTumor, PredictionResult, formatClassName } from '../lib/api';
 
 /**
  * DemoSection Component
@@ -12,6 +13,9 @@ import Brain3D from './Brain3D';
 export default function DemoSection() {
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [prediction, setPrediction] = useState<PredictionResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -26,7 +30,7 @@ export default function DemoSection() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    
+
     const files = e.dataTransfer.files;
     if (files.length > 0) {
       const file = files[0];
@@ -38,12 +42,27 @@ export default function DemoSection() {
     }
   };
 
-  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileInput = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0];
-      setSelectedFile(file);
-      // TODO: Upload to backend and process
-      console.log('File selected:', file.name);
+      await processFile(file);
+    }
+  };
+
+  const processFile = async (file: File) => {
+    setSelectedFile(file);
+    setError(null);
+    setIsProcessing(true);
+    setPrediction(null);
+
+    try {
+      const result = await predictTumor(file);
+      setPrediction(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Prediction failed. Please ensure the backend server is running.');
+      setPrediction(null);
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -82,11 +101,10 @@ export default function DemoSection() {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`border-2 border-dashed rounded-xl p-12 text-center transition-all duration-300 ${
-                isDragging
-                  ? 'border-neuro-cyan bg-neuro-cyan/10 scale-105'
-                  : 'border-neuro-cyan/30 hover:border-neuro-cyan/50'
-              }`}
+              className={`border-2 border-dashed rounded-xl p-12 text-center transition-all duration-300 ${isDragging
+                ? 'border-neuro-cyan bg-neuro-cyan/10 scale-105'
+                : 'border-neuro-cyan/30 hover:border-neuro-cyan/50'
+                }`}
             >
               <div className="mb-6">
                 <svg
@@ -170,32 +188,59 @@ export default function DemoSection() {
                 3D Visualization
               </h3>
               <div className="h-[400px] lg:h-[500px] rounded-lg overflow-hidden">
-                <Brain3D />
+                <Brain3DTumor />
               </div>
               <p className="font-roboto text-sm text-neuro-gray mt-4 text-center">
-                Interactive 3D brain model — rotate and explore tumor predictions
+                Translucent brain with highlighted tumor locations — zoom and rotate to examine
               </p>
             </div>
 
-            {/* Results placeholder */}
+            {/* Results */}
             <div className="bg-gradient-to-br from-neuro-dark/80 to-neuro-dark/40 border border-neuro-cyan/20 rounded-xl p-6">
               <h4 className="font-montserrat font-bold mb-4 text-neuro-cyan">
                 Analysis Results
               </h4>
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="font-roboto text-neuro-gray">Tumor Detected:</span>
-                  <span className="font-montserrat text-neuro-cyan">Pending...</span>
+
+              {error && (
+                <div className="p-4 bg-red-500/20 border border-red-500/50 rounded-lg mb-4">
+                  <p className="font-roboto text-sm text-red-300">{error}</p>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="font-roboto text-neuro-gray">Confidence:</span>
-                  <span className="font-montserrat text-neuro-cyan">—</span>
+              )}
+
+              {isProcessing && (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-neuro-cyan"></div>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="font-roboto text-neuro-gray">Location:</span>
-                  <span className="font-montserrat text-neuro-cyan">—</span>
+              )}
+
+              {!isProcessing && !prediction && !error && (
+                <div className="space-y-3 text-center py-4">
+                  <p className="font-roboto text-neuro-gray">Upload an MRI scan to begin analysis</p>
                 </div>
-              </div>
+              )}
+
+              {prediction && !isProcessing && (
+                <div className="space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="font-roboto text-neuro-gray">Tumor Detected:</span>
+                    <span className={`font-montserrat font-bold ${prediction.tumor_detected ? 'text-red-400' : 'text-green-400'}`}>
+                      {prediction.tumor_detected ? 'Yes' : 'No'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="font-roboto text-neuro-gray">Type:</span>
+                    <span className="font-montserrat text-neuro-cyan">{formatClassName(prediction.predicted_class)}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="font-roboto text-neuro-gray">Confidence:</span>
+                    <span className="font-montserrat text-neuro-cyan">{prediction.confidence.toFixed(1)}%</span>
+                  </div>
+                  <div className="flex justify-between items-start">
+                    <span className="font-roboto text-neuro-gray">Location:</span>
+                    <span className="font-montserrat text-neuro-cyan text-right max-w-xs">{prediction.location}</span>
+                  </div>
+                </div>
+              )}
             </div>
           </motion.div>
         </div>

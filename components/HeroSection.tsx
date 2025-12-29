@@ -25,7 +25,7 @@ export default function HeroSection() {
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden z-10">
       {/* Background gradient */}
       <div className="absolute inset-0 bg-gradient-to-b from-neuro-dark via-neuro-dark to-transparent opacity-80" />
-      
+
       {/* Content container */}
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-20">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
@@ -42,13 +42,13 @@ export default function HeroSection() {
               transition={{ duration: 0.8, delay: 0.2 }}
               className="font-orbitron text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold mb-6 glow-text"
             >
-              AI-Powered
+              <span className="text-neuro-cyan">NeuroVision</span> AI
               <br />
-              <span className="text-neuro-cyan">Brain Tumor</span>
+              <span className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl">Brain Tumor</span>
               <br />
               Detection
             </motion.h1>
-            
+
             <motion.p
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -73,7 +73,7 @@ export default function HeroSection() {
               >
                 Try Demo
               </button>
-              
+
               <button
                 onClick={scrollToFeatures}
                 className="px-8 py-4 border-2 border-neuro-cyan text-neuro-cyan font-montserrat font-bold rounded-lg 
